@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile &amp; Addresses — LocalFix</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="/assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div id="lf-navbar"></div>
+
+  <main class="py-5">
+    <div class="container">
+      <h1 class="h2 fw-bold mb-4">Customer Profile &amp; Addresses</h1>
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <div class="lf-card p-4">
+            <h5 class="fw-bold mb-3">Personal Information</h5>
+            <div class="d-flex align-items-center gap-3 mb-4">
+              <img id="avatarImg" src="/assets/images/cat-salon.jpg" width="68" height="68" class="rounded-circle object-fit-cover border" alt="Avatar">
+              <div>
+                <label class="btn btn-outline-primary btn-sm mb-1" for="avatarFile">Change Photo</label>
+                <input id="avatarFile" type="file" accept="image/*" class="d-none">
+                <div class="text-muted" style="font-size:0.75rem;">JPG, PNG or WEBP up to 5MB</div>
+              </div>
+            </div>
+            <form id="profileForm" class="d-grid gap-3">
+              <div>
+                <label class="form-label small fw-medium">Full Name</label>
+                <input id="profName" type="text" class="form-control" required>
+              </div>
+              <div>
+                <label class="form-label small fw-medium">Email</label>
+                <input id="profEmail" type="email" class="form-control" disabled>
+              </div>
+              <div>
+                <label class="form-label small fw-medium">Phone</label>
+                <input id="profPhone" type="tel" class="form-control" required>
+              </div>
+              <div>
+                <label class="form-label small fw-medium">Preferred City</label>
+                <input id="profCity" type="text" class="form-control">
+              </div>
+              <button type="submit" class="btn btn-primary fw-semibold">Save Profile</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-7">
+          <div class="lf-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="fw-bold mb-0">Saved Addresses</h5>
+              <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addrModal">
+                <i class="bi bi-plus-lg"></i> New Address
+              </button>
+            </div>
+            <div id="addrList" class="d-grid gap-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal fade" id="addrModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Add Address</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form id="addrForm">
+          <div class="modal-body d-grid gap-2">
+            <select id="aLabel" class="form-select form-select-sm"><option>Home</option><option>Work</option><option>Other</option></select>
+            <input id="aName" type="text" class="form-control form-control-sm" placeholder="Recipient Name" required>
+            <input id="aPhone" type="tel" class="form-control form-control-sm" placeholder="Phone" required>
+            <input id="aLine1" type="text" class="form-control form-control-sm" placeholder="Street Address" required>
+            <div class="row g-2">
+              <div class="col-5"><input id="aCity" type="text" class="form-control form-control-sm" placeholder="City" required></div>
+              <div class="col-4"><input id="aState" type="text" class="form-control form-control-sm" placeholder="State" required></div>
+              <div class="col-3"><input id="aZip" type="text" class="form-control form-control-sm" placeholder="PIN" required></div>
+            </div>
+            <div class="form-check"><input id="aDefault" type="checkbox" class="form-check-input" checked><label class="form-check-label small" for="aDefault">Default address</label></div>
+          </div>
+          <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Save Address</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="lf-footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { apiRequest } from '/assets/js/api.js';
+    import { requireRoleGuard } from '/assets/js/auth.js';
+    import { escapeHtml, renderLayout, showToast } from '/assets/js/components.js';
+
+    const user = requireRoleGuard(['customer']);
+    renderLayout('profile');
+    const addrModal = new bootstrap.Modal(document.getElementById('addrModal'));
+
+    async function loadProfile() {
+      const p = await apiRequest('/customer/profile');
+      document.getElementById('profName').value = p.full_name;
+      document.getElementById('profEmail').value = p.email;
+      document.getElementById('profPhone').value = p.phone;
+      document.getElementById('profCity').value = p.preferred_city || '';
+      if (p.avatar_url) document.getElementById('avatarImg').src = p.avatar_url;
+    }
+
+    async function loadAddresses() {
+      const box = document.getElementById('addrList');
+      const addrs = await apiRequest('/customer/addresses');
+      if (!addrs.length) {
+        box.innerHTML = '<p class="text-muted small mb-0">No saved addresses yet.</p>';
+        return;
+      }
+      box.innerHTML = addrs.map((a) => `
+        <div class="border rounded-3 p-3 d-flex justify-content-between align-items-start gap-3">
+          <div class="small">
+            <span class="badge bg-light text-dark border me-1">${escapeHtml(a.label)}</span>
+            ${a.is_default ? '<span class="badge bg-primary-subtle text-primary">Default</span>' : ''}
+            <div class="fw-bold mt-1">${escapeHtml(a.recipient_name)} • ${escapeHtml(a.phone)}</div>
+            <div class="text-secondary">${escapeHtml(a.street_line1)}, ${escapeHtml(a.city)}, ${escapeHtml(a.state)} - ${escapeHtml(a.postal_code)}</div>
+          </div>
+          <button class="btn btn-outline-danger btn-sm del-addr" data-id="${a.id}"><i class="bi bi-trash"></i></button>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('.del-addr').forEach((btn) =>
+        btn.addEventListener('click', async () => {
+          await apiRequest(`/customer/addresses/${btn.dataset.id}`, { method: 'DELETE' });
+          showToast('Address removed');
+          loadAddresses();
+        })
+      );
+    }
+
+    document.getElementById('avatarFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await apiRequest('/customer/profile/avatar', { method: 'POST', body: fd });
+        if (res.avatar_url) document.getElementById('avatarImg').src = res.avatar_url;
+        showToast('Profile photo updated');
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest('/customer/profile', {
+          method: 'PUT',
+          body: JSON.stringify({
+            full_name: document.getElementById('profName').value.trim(),
+            phone: document.getElementById('profPhone').value.trim(),
+            preferred_city: document.getElementById('profCity').value.trim(),
+          }),
+        });
+        showToast('Profile updated');
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('addrForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest('/customer/addresses', {
+          method: 'POST',
+          body: JSON.stringify({
+            label: document.getElementById('aLabel').value,
+            recipient_name: document.getElementById('aName').value.trim(),
+            phone: document.getElementById('aPhone').value.trim(),
+            street_line1: document.getElementById('aLine1').value.trim(),
+            city: document.getElementById('aCity').value.trim(),
+            state: document.getElementById('aState').value.trim(),
+            postal_code: document.getElementById('aZip').value.trim(),
+            is_default: document.getElementById('aDefault').checked,
+          }),
+        });
+        addrModal.hide();
+        e.target.reset();
+        showToast('Address saved');
+        loadAddresses();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
+    if (user) {
+      loadProfile();
+      loadAddresses();
+    }
+  </script>
+</body>
+</html>

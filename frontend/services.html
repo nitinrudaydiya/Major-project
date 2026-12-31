@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Services — LocalFix</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="/assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div id="lf-navbar"></div>
+
+  <main class="py-4">
+    <div class="container">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+          <h1 class="h2 fw-bold mb-1">All Home Services</h1>
+          <p class="text-secondary small mb-0" id="resultsCount">Searching live catalog...</p>
+        </div>
+        <div class="d-flex gap-2">
+          <select id="sortSelect" class="form-select form-select-sm" style="width: 190px;">
+            <option value="popular">Sort: Popular</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="rating">Highest Rated</option>
+            <option value="newest">Newest First</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <!-- Filters Sidebar -->
+        <div class="col-lg-3">
+          <div class="lf-card p-3 p-md-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-funnel me-1 text-primary"></i> Filter Services</h6>
+            <form id="filterForm" class="d-grid gap-3">
+              <div>
+                <label class="form-label small fw-medium">Search Keyword</label>
+                <input id="filterQuery" type="text" class="form-control form-control-sm" placeholder="AC, sofa, haircut...">
+              </div>
+              <div>
+                <label class="form-label small fw-medium">Category</label>
+                <select id="filterCategory" class="form-select form-select-sm">
+                  <option value="">All Categories</option>
+                </select>
+              </div>
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="form-label small fw-medium">Min Price</label>
+                  <input id="filterMinPrice" type="number" class="form-control form-control-sm" min="0" placeholder="0">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-medium">Max Price</label>
+                  <input id="filterMaxPrice" type="number" class="form-control form-control-sm" min="0" placeholder="10000">
+                </div>
+              </div>
+              <div>
+                <label class="form-label small fw-medium">Minimum Rating</label>
+                <select id="filterMinRating" class="form-select form-select-sm">
+                  <option value="">Any Rating</option>
+                  <option value="4.5">4.5 ★ &amp; above</option>
+                  <option value="4">4.0 ★ &amp; above</option>
+                  <option value="3">3.0 ★ &amp; above</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm fw-semibold">Apply Filters</button>
+              <button type="button" id="resetFiltersBtn" class="btn btn-outline-secondary btn-sm">Clear All</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Services Grid -->
+        <div class="col-lg-9">
+          <div id="servicesGrid" class="row g-4"></div>
+          <nav class="mt-4 d-flex justify-content-center">
+            <ul id="paginationList" class="pagination pagination-sm"></ul>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="lf-footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { apiRequest, formatINR } from '/assets/js/api.js';
+    import { addToCart } from '/assets/js/cart.js';
+    import { escapeHtml, renderLayout, showToast } from '/assets/js/components.js';
+
+    renderLayout('services');
+
+    const params = new URLSearchParams(window.location.search);
+    const state = {
+      q: params.get('q') || '',
+      category: params.get('category') || '',
+      min_price: params.get('min_price') || '',
+      max_price: params.get('max_price') || '',
+      min_rating: params.get('min_rating') || '',
+      sort_by: params.get('sort_by') || 'popular',
+      page: Number(params.get('page') || 1),
+    };
+
+    document.getElementById('filterQuery').value = state.q;
+    document.getElementById('filterMinPrice').value = state.min_price;
+    document.getElementById('filterMaxPrice').value = state.max_price;
+    document.getElementById('filterMinRating').value = state.min_rating;
+    document.getElementById('sortSelect').value = state.sort_by;
+
+    async function loadCategories() {
+      const select = document.getElementById('filterCategory');
+      const cats = await apiRequest('/categories');
+      cats.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.slug;
+        opt.textContent = `${c.name} (${c.service_count})`;
+        if (c.slug === state.category) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    async function loadServices() {
+      const grid = document.getElementById('servicesGrid');
+      const countEl = document.getElementById('resultsCount');
+      grid.innerHTML = '<div class="col-12 text-center py-5"><div class="spinner-border text-primary"></div></div>';
+
+      const qs = new URLSearchParams();
+      if (state.q) qs.set('q', state.q);
+      if (state.category) qs.set('category_slug', state.category);
+      if (state.min_price) qs.set('min_price', state.min_price);
+      if (state.max_price) qs.set('max_price', state.max_price);
+      if (state.min_rating) qs.set('min_rating', state.min_rating);
+      qs.set('sort_by', state.sort_by);
+      qs.set('page', String(state.page));
+      qs.set('page_size', '9');
+
+      try {
+        const data = await apiRequest(`/services?${qs.toString()}`);
+        const items = data.items || [];
+        countEl.textContent = `Showing ${items.length} of ${data.total} services`;
+
+        if (!items.length) {
+          grid.innerHTML = `
+            <div class="col-12">
+              <div class="lf-card p-5 text-center">
+                <i class="bi bi-search fs-1 text-muted mb-2"></i>
+                <h5 class="fw-bold">No matching services found</h5>
+                <p class="text-secondary small">Try clearing filters or searching another keyword.</p>
+              </div>
+            </div>
+          `;
+          document.getElementById('paginationList').innerHTML = '';
+          return;
+        }
+
+        grid.innerHTML = items.map((s) => {
+          const hasDisc = s.discount_price && Number(s.discount_price) < Number(s.price);
+          return `
+            <div class="col-md-6 col-xl-4">
+              <div class="lf-card lf-service-card h-100 d-flex flex-column">
+                <div class="lf-service-img-wrap">
+                  <img src="${escapeHtml(s.primary_image || '/assets/images/cat-appliance.jpg')}" alt="${escapeHtml(s.title)}">
+                </div>
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-primary small fw-semibold">${escapeHtml(s.category_name || '')}</span>
+                    <span class="lf-rating-pill"><i class="bi bi-star-fill text-warning"></i> ${Number(s.average_rating).toFixed(1)} (${s.total_reviews})</span>
+                  </div>
+                  <h6 class="fw-bold mb-1">
+                    <a href="/service-detail.html?id=${s.id}" class="text-dark text-decoration-none">${escapeHtml(s.title)}</a>
+                  </h6>
+                  <p class="text-secondary small mb-2 flex-grow-1">${escapeHtml(s.short_description)}</p>
+                  <div class="small text-muted mb-3">
+                    <i class="bi bi-shop me-1"></i> ${escapeHtml(s.provider?.business_name || 'Verified Pro')}
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <div>
+                      <span class="fw-bold">${formatINR(s.effective_price)}</span>
+                      ${hasDisc ? `<span class="text-muted text-decoration-line-through small ms-1">${formatINR(s.price)}</span>` : ''}
+                      <div class="text-muted" style="font-size:0.72rem;">${s.duration_minutes} mins</div>
+                    </div>
+                    <div class="d-flex gap-1">
+                      <a href="/service-detail.html?id=${s.id}" class="btn btn-outline-secondary btn-sm">Details</a>
+                      <button class="btn btn-primary btn-sm add-cart-btn" data-id="${s.id}">Add</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('.add-cart-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const svc = items.find((x) => x.id === Number(btn.dataset.id));
+            if (svc) {
+              addToCart(svc, 1);
+              showToast(`Added "${svc.title}" to cart`);
+            }
+          });
+        });
+
+        renderPagination(data.total, data.page, data.page_size);
+      } catch (err) {
+        grid.innerHTML = `<div class="col-12 alert alert-danger">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderPagination(total, currentPage, pageSize) {
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const ul = document.getElementById('paginationList');
+      ul.innerHTML = '';
+      if (totalPages <= 1) return;
+      for (let p = 1; p <= totalPages; p++) {
+        const li = document.createElement('li');
+        li.className = `page-item ${p === currentPage ? 'active' : ''}`;
+        li.innerHTML = `<button class="page-link">${p}</button>`;
+        li.querySelector('button').addEventListener('click', () => {
+          state.page = p;
+          loadServices();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        ul.appendChild(li);
+      }
+    }
+
+    document.getElementById('filterForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.q = document.getElementById('filterQuery').value.trim();
+      state.category = document.getElementById('filterCategory').value;
+      state.min_price = document.getElementById('filterMinPrice').value;
+      state.max_price = document.getElementById('filterMaxPrice').value;
+      state.min_rating = document.getElementById('filterMinRating').value;
+      state.page = 1;
+      loadServices();
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      state.sort_by = e.target.value;
+      state.page = 1;
+      loadServices();
+    });
+
+    document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+      document.getElementById('filterForm').reset();
+      state.q = '';
+      state.category = '';
+      state.min_price = '';
+      state.max_price = '';
+      state.min_rating = '';
+      state.page = 1;
+      loadServices();
+    });
+
+    await loadCategories();
+    await loadServices();
+  </script>
+</body>
+</html>

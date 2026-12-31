@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Details — LocalFix</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="/assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div id="lf-navbar"></div>
+
+  <main class="py-5">
+    <div class="container" id="detailRoot">
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="lf-footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { apiRequest, formatDate, formatINR } from '/assets/js/api.js';
+    import { addToCart } from '/assets/js/cart.js';
+    import { escapeHtml, renderLayout, showToast } from '/assets/js/components.js';
+
+    renderLayout('services');
+
+    const serviceId = new URLSearchParams(window.location.search).get('id');
+    const root = document.getElementById('detailRoot');
+
+    async function loadDetail() {
+      if (!serviceId) {
+        root.innerHTML = '<div class="alert alert-warning">No service ID specified. <a href="/services.html">Browse all services</a>.</div>';
+        return;
+      }
+      try {
+        const [svc, reviews] = await Promise.all([
+          apiRequest(`/services/${serviceId}`),
+          apiRequest(`/services/${serviceId}/reviews`),
+        ]);
+        const hasDisc = svc.discount_price && Number(svc.discount_price) < Number(svc.price);
+
+        root.innerHTML = `
+          <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb small">
+              <li class="breadcrumb-item"><a href="/index.html">Home</a></li>
+              <li class="breadcrumb-item"><a href="/services.html?category=${encodeURIComponent(svc.category_slug || '')}">${escapeHtml(svc.category_name || 'Services')}</a></li>
+              <li class="breadcrumb-item active">${escapeHtml(svc.title)}</li>
+            </ol>
+          </nav>
+
+          <div class="row g-4 mb-5">
+            <div class="col-lg-6">
+              <div class="lf-card overflow-hidden">
+                <img src="${escapeHtml(svc.primary_image || '/assets/images/cat-appliance.jpg')}" class="w-100" style="height: 380px; object-fit: cover;" alt="${escapeHtml(svc.title)}">
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="lf-card p-4 h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge bg-primary-subtle text-primary px-3 py-2">${escapeHtml(svc.category_name || '')}</span>
+                    <span class="lf-rating-pill"><i class="bi bi-star-fill text-warning"></i> ${Number(svc.average_rating).toFixed(1)} (${svc.total_reviews} reviews)</span>
+                  </div>
+                  <h1 class="h2 fw-bold mb-2">${escapeHtml(svc.title)}</h1>
+                  <p class="text-secondary mb-3">${escapeHtml(svc.short_description)}</p>
+                  <div class="p-3 rounded-3 bg-light border mb-3">
+                    <div class="d-flex align-items-baseline gap-2">
+                      <span class="fs-3 fw-bold text-dark">${formatINR(svc.effective_price)}</span>
+                      ${hasDisc ? `<span class="text-muted text-decoration-line-through">${formatINR(svc.price)}</span>` : ''}
+                      <span class="text-muted small ms-auto"><i class="bi bi-clock me-1"></i> ${svc.duration_minutes} mins</span>
+                    </div>
+                  </div>
+                  <h6 class="fw-bold mb-2">What's Included</h6>
+                  <p class="text-secondary small mb-4">${escapeHtml(svc.description)}</p>
+
+                  ${svc.provider ? `
+                    <div class="d-flex align-items-center gap-3 p-3 rounded-3 border mb-4">
+                      <span class="lf-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-patch-check-fill"></i></span>
+                      <div>
+                        <div class="fw-bold small">${escapeHtml(svc.provider.business_name)}</div>
+                        <div class="text-muted" style="font-size:0.78rem;">${svc.provider.experience_years} yrs exp • ${escapeHtml(svc.provider.city)} • ★ ${Number(svc.provider.average_rating).toFixed(1)}</div>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                  <div class="input-group" style="width: 130px;">
+                    <button id="qtyMinus" class="btn btn-outline-secondary" type="button">-</button>
+                    <input id="qtyInput" type="number" class="form-control text-center" value="1" min="1" max="10">
+                    <button id="qtyPlus" class="btn btn-outline-secondary" type="button">+</button>
+                  </div>
+                  <button id="addCartBtn" class="btn btn-outline-primary fw-semibold flex-grow-1 py-2">
+                    <i class="bi bi-bag-plus me-1"></i> Add to Cart
+                  </button>
+                  <button id="bookNowBtn" class="btn btn-primary fw-semibold flex-grow-1 py-2">
+                    Book Now <i class="bi bi-arrow-right ms-1"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lf-card p-4">
+            <h4 class="fw-bold mb-3">Customer Ratings &amp; Reviews (${reviews.length})</h4>
+            ${
+              reviews.length
+                ? reviews.map((r) => `
+                  <div class="border-bottom py-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <strong>${escapeHtml(r.customer_name || 'Verified Customer')}</strong>
+                      <span class="small text-muted">${formatDate(r.created_at)}</span>
+                    </div>
+                    <div class="mb-1 text-warning small">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
+                    <p class="mb-0 text-secondary small">${escapeHtml(r.comment)}</p>
+                  </div>
+                `).join('')
+                : '<p class="text-muted small mb-0">No reviews yet for this service. Book and be the first to review!</p>'
+            }
+          </div>
+        `;
+
+        const qtyEl = document.getElementById('qtyInput');
+        document.getElementById('qtyMinus').addEventListener('click', () => {
+          qtyEl.value = String(Math.max(1, Number(qtyEl.value) - 1));
+        });
+        document.getElementById('qtyPlus').addEventListener('click', () => {
+          qtyEl.value = String(Math.min(10, Number(qtyEl.value) + 1));
+        });
+        document.getElementById('addCartBtn').addEventListener('click', () => {
+          addToCart(svc, Number(qtyEl.value || 1));
+          showToast(`Added "${svc.title}" to cart`);
+        });
+        document.getElementById('bookNowBtn').addEventListener('click', () => {
+          addToCart(svc, Number(qtyEl.value || 1));
+          window.location.href = '/checkout.html';
+        });
+      } catch (err) {
+        root.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    loadDetail();
+  </script>
+</body>
+</html>

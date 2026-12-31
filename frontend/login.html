@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — LocalFix</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="/assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div id="lf-navbar"></div>
+
+  <main class="py-5">
+    <div class="container">
+      <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+          <div class="lf-card p-4 p-md-5">
+            <div class="text-center mb-4">
+              <span class="lf-logo-mark mx-auto mb-2">LF</span>
+              <h2 class="fw-bold mb-1">Welcome Back</h2>
+              <p class="text-secondary small">Sign in as a Customer, Service Provider, or Admin</p>
+            </div>
+
+            <div id="loginAlert" class="alert alert-danger d-none small"></div>
+
+            <form id="loginForm">
+              <div class="mb-3">
+                <label class="form-label fw-medium small">Email Address</label>
+                <input id="loginEmail" type="email" class="form-control" placeholder="you@example.com" required>
+              </div>
+              <div class="mb-3">
+                <div class="d-flex justify-content-between">
+                  <label class="form-label fw-medium small">Password</label>
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-bs-toggle="modal" data-bs-target="#forgotModal">Forgot password?</button>
+                </div>
+                <input id="loginPassword" type="password" class="form-control" placeholder="Enter your password" required>
+              </div>
+              <button id="loginSubmitBtn" type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                Sign In
+              </button>
+            </form>
+
+            <hr class="my-4">
+            <div class="text-center small text-secondary mb-3">
+              New to LocalFix?
+              <a href="/register.html" class="fw-semibold text-decoration-none">Create Customer Account</a>
+              <br>
+              Want to offer services?
+              <a href="/provider/register.html" class="fw-semibold text-decoration-none">Register as Provider</a>
+            </div>
+
+            <div class="p-3 rounded-3 bg-light border small">
+              <div class="fw-semibold text-dark mb-2"><i class="bi bi-key me-1 text-primary"></i> Quick Demo Accounts</div>
+              <div class="d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm demo-fill" data-email="customer@localfix.com" data-pass="Customer@123">Customer</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm demo-fill" data-email="cooltech@localfix.com" data-pass="Provider@123">Provider</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm demo-fill" data-email="admin@localfix.com" data-pass="Admin@123">Admin</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Forgot / Reset Password Modal -->
+  <div class="modal fade" id="forgotModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Reset Your Password</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div id="forgotMsg" class="alert d-none small"></div>
+          <form id="forgotForm" class="mb-4">
+            <label class="form-label small fw-medium">Step 1: Enter your account email</label>
+            <div class="input-group">
+              <input id="forgotEmail" type="email" class="form-control" placeholder="you@example.com" required>
+              <button class="btn btn-primary" type="submit">Get Reset Token</button>
+            </div>
+          </form>
+          <form id="resetForm">
+            <label class="form-label small fw-medium">Step 2: Enter token &amp; new password</label>
+            <input id="resetToken" type="text" class="form-control mb-2" placeholder="Paste reset token" required>
+            <input id="resetNewPassword" type="password" class="form-control mb-3" placeholder="New password (min 6 chars)" minlength="6" required>
+            <button class="btn btn-success w-100" type="submit">Update Password</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="lf-footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { apiRequest } from '/assets/js/api.js';
+    import { redirectByRole, saveAuthSession } from '/assets/js/auth.js';
+    import { renderLayout, showToast } from '/assets/js/components.js';
+
+    renderLayout('login');
+
+    const params = new URLSearchParams(window.location.search);
+    const nextUrl = params.get('next');
+
+    document.querySelectorAll('.demo-fill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('loginEmail').value = btn.dataset.email;
+        document.getElementById('loginPassword').value = btn.dataset.pass;
+      });
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const alertBox = document.getElementById('loginAlert');
+      const btn = document.getElementById('loginSubmitBtn');
+      alertBox.classList.add('d-none');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+
+      try {
+        const res = await apiRequest('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: document.getElementById('loginEmail').value.trim(),
+            password: document.getElementById('loginPassword').value,
+          }),
+        });
+        saveAuthSession(res);
+        showToast(`Welcome back, ${res.user.full_name}!`);
+        if (nextUrl && res.user.role === 'customer') {
+          window.location.href = nextUrl;
+        } else {
+          redirectByRole(res.user.role);
+        }
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.classList.remove('d-none');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    });
+
+    const forgotMsg = document.getElementById('forgotMsg');
+    document.getElementById('forgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      forgotMsg.classList.add('d-none');
+      try {
+        const res = await apiRequest('/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email: document.getElementById('forgotEmail').value.trim() }),
+        });
+        forgotMsg.className = 'alert alert-info small';
+        forgotMsg.textContent = res.reset_token_preview
+          ? `${res.message} Token: ${res.reset_token_preview}`
+          : res.message;
+        if (res.reset_token_preview) {
+          document.getElementById('resetToken').value = res.reset_token_preview;
+        }
+      } catch (err) {
+        forgotMsg.className = 'alert alert-danger small';
+        forgotMsg.textContent = err.message;
+      }
+    });
+
+    document.getElementById('resetForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await apiRequest('/auth/reset-password', {
+          method: 'POST',
+          body: JSON.stringify({
+            token: document.getElementById('resetToken').value.trim(),
+            new_password: document.getElementById('resetNewPassword').value,
+          }),
+        });
+        forgotMsg.className = 'alert alert-success small';
+        forgotMsg.textContent = res.message;
+      } catch (err) {
+        forgotMsg.className = 'alert alert-danger small';
+        forgotMsg.textContent = err.message;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — LocalFix</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="/assets/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div id="lf-navbar"></div>
+
+  <main class="py-4">
+    <div class="container">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <h1 class="h2 fw-bold mb-1">LocalFix Admin Control Center</h1>
+          <p class="text-secondary small mb-0">Live marketplace metrics, provider approvals, catalog CRUD, and dispute resolution from MySQL.</p>
+        </div>
+        <button id="refreshAllBtn" class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Refresh Live Data</button>
+      </div>
+
+      <!-- Live KPI Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="lf-kpi-card"><div class="small text-secondary">Total Customers</div><div class="fs-3 fw-bold" id="stCustomers">-</div></div></div>
+        <div class="col-6 col-md-3"><div class="lf-kpi-card"><div class="small text-secondary">Providers (Pending)</div><div class="fs-3 fw-bold"><span id="stProviders">-</span> <small class="fs-6 text-warning" id="stPendingProv"></small></div></div></div>
+        <div class="col-6 col-md-3"><div class="lf-kpi-card"><div class="small text-secondary">Total Bookings</div><div class="fs-3 fw-bold text-primary" id="stBookings">-</div></div></div>
+        <div class="col-6 col-md-3"><div class="lf-kpi-card"><div class="small text-secondary">Total Revenue</div><div class="fs-3 fw-bold text-success" id="stRevenue">-</div><div class="text-muted" style="font-size:0.75rem;" id="stPaidRev"></div></div></div>
+      </div>
+
+      <!-- Analytics Reports Row -->
+      <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+          <div class="lf-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Revenue by Service Category</h5>
+            <div id="catReportBox"></div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="lf-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Monthly Booking &amp; Revenue Summary</h5>
+            <div id="monthReportBox"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Management Tabs -->
+      <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item"><button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#adProviders">Providers</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#adCustomers">Customers</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#adCategories">Categories</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#adServices">Services</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#adBookings">Bookings &amp; Payments</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#adComplaints">Complaints</button></li>
+        <li class="nav-item"><button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#adReviews">Reviews</button></li>
+      </ul>
+
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="adProviders">
+          <div id="providersTableBox" class="lf-card p-3 table-responsive"></div>
+        </div>
+        <div class="tab-pane fade" id="adCustomers">
+          <div id="customersTableBox" class="lf-card p-3 table-responsive"></div>
+        </div>
+        <div class="tab-pane fade" id="adCategories">
+          <div class="d-flex justify-content-end mb-3">
+            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#catModal"><i class="bi bi-plus-lg"></i> Add Category</button>
+          </div>
+          <div id="categoriesTableBox" class="lf-card p-3 table-responsive"></div>
+        </div>
+        <div class="tab-pane fade" id="adServices">
+          <div id="servicesTableBox" class="lf-card p-3 table-responsive"></div>
+        </div>
+        <div class="tab-pane fade" id="adBookings">
+          <div id="bookingsTableBox" class="lf-card p-3 table-responsive"></div>
+        </div>
+        <div class="tab-pane fade" id="adComplaints">
+          <div id="complaintsTableBox" class="lf-card p-3 table-responsive"></div>
+        </div>
+        <div class="tab-pane fade" id="adReviews">
+          <div id="reviewsTableBox" class="lf-card p-3 table-responsive"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add Category Modal -->
+  <div class="modal fade" id="catModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Create Category</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form id="catForm">
+          <div class="modal-body d-grid gap-2">
+            <input id="catName" type="text" class="form-control form-control-sm" placeholder="Category Name" required>
+            <textarea id="catDesc" class="form-control form-control-sm" rows="2" placeholder="Description"></textarea>
+            <input id="catOrder" type="number" class="form-control form-control-sm" value="15" placeholder="Display Order">
+          </div>
+          <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Create Category</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resolve Complaint Modal -->
+  <div class="modal fade" id="resolveModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Update Complaint Ticket</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <form id="resolveForm">
+          <div class="modal-body d-grid gap-2">
+            <input type="hidden" id="resCompId">
+            <select id="resStatus" class="form-select form-select-sm">
+              <option value="in_review">In Review</option>
+              <option value="resolved">Resolved</option>
+              <option value="closed">Closed</option>
+            </select>
+            <textarea id="resNotes" class="form-control form-control-sm" rows="3" placeholder="Admin resolution notes..."></textarea>
+          </div>
+          <div class="modal-footer"><button type="submit" class="btn btn-success btn-sm">Save Resolution</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="lf-footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    import { apiRequest, formatDate, formatINR } from '/assets/js/api.js';
+    import { requireRoleGuard } from '/assets/js/auth.js';
+    import { escapeHtml, renderLayout, showToast, statusBadge } from '/assets/js/components.js';
+
+    const user = requireRoleGuard(['admin']);
+    renderLayout('admin');
+
+    const catModal = new bootstrap.Modal(document.getElementById('catModal'));
+    const resolveModal = new bootstrap.Modal(document.getElementById('resolveModal'));
+
+    async function loadStats() {
+      const st = await apiRequest('/admin/stats');
+      document.getElementById('stCustomers').textContent = String(st.total_customers);
+      document.getElementById('stProviders').textContent = String(st.total_providers);
+      document.getElementById('stPendingProv').textContent = `(${st.pending_providers} pending)`;
+      document.getElementById('stBookings').textContent = `${st.total_bookings}`;
+      document.getElementById('stRevenue').textContent = formatINR(st.total_revenue);
+      document.getElementById('stPaidRev').textContent = `Collected: ${formatINR(st.paid_revenue)}`;
+
+      const catBox = document.getElementById('catReportBox');
+      if (!st.category_breakdown.length) {
+        catBox.innerHTML = '<p class="text-muted small mb-0">No category revenue recorded yet.</p>';
+      } else {
+        const maxRev = Math.max(...st.category_breakdown.map((x) => Number(x.revenue)), 1);
+        catBox.innerHTML = st.category_breakdown.map((c) => `
+          <div class="mb-2">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-medium">${escapeHtml(c.category_name)} (${c.bookings_count})</span>
+              <span class="fw-bold">${formatINR(c.revenue)}</span>
+            </div>
+            <div class="progress" style="height:7px;">
+              <div class="progress-bar" style="width:${Math.round((Number(c.revenue) / maxRev) * 100)}%"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const monthBox = document.getElementById('monthReportBox');
+      monthBox.innerHTML = st.monthly_revenue.length
+        ? `<table class="table table-sm small mb-0"><thead><tr><th>Month</th><th>Bookings</th><th class="text-end">Revenue</th></tr></thead><tbody>${
+            st.monthly_revenue.map((m) => `<tr><td>${escapeHtml(m.month)}</td><td>${m.bookings_count}</td><td class="text-end fw-semibold">${formatINR(m.revenue)}</td></tr>`).join('')
+          }</tbody></table>`
+        : '<p class="text-muted small mb-0">No monthly bookings yet.</p>';
+    }
+
+    async function loadProviders() {
+      const rows = await apiRequest('/admin/providers');
+      const box = document.getElementById('providersTableBox');
+      box.innerHTML = `
+        <table class="table table-hover align-middle small mb-0">
+          <thead><tr><th>Business</th><th>Owner</th><th>City</th><th>Docs</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            ${rows.map((p) => `
+              <tr>
+                <td><strong>${escapeHtml(p.business_name)}</strong><div class="text-muted">${p.experience_years} yrs • ★ ${Number(p.average_rating).toFixed(1)}</div></td>
+                <td>${escapeHtml(p.full_name)}<div class="text-muted">${escapeHtml(p.email)}</div></td>
+                <td>${escapeHtml(p.city)}</td>
+                <td>${p.documents.length ? p.documents.map((d) => `<a href="${escapeHtml(d.file_url)}" target="_blank" class="me-1">${escapeHtml(d.document_type)}</a>`).join('') : '<span class="text-muted">None</span>'}</td>
+                <td>${statusBadge(p.approval_status)}</td>
+                <td class="text-end">
+                  ${p.approval_status !== 'approved' ? `<button class="btn btn-success btn-sm approve-prov" data-id="${p.id}">Approve</button>` : ''}
+                  ${p.approval_status !== 'rejected' ? `<button class="btn btn-outline-danger btn-sm reject-prov ms-1" data-id="${p.id}">Reject</button>` : ''}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      box.querySelectorAll('.approve-prov').forEach((b) =>
+        b.addEventListener('click', async () => {
+          await apiRequest(`/admin/providers/${b.dataset.id}/approval`, {
+            method: 'PATCH',
+            body: JSON.stringify({ approval_status: 'approved' }),
+          });
+          showToast('Provider approved');
+          refreshAll();
+        })
+      );
+      box.querySelectorAll('.reject-prov').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const reason = prompt('Optional rejection reason:') || 'Verification requirements incomplete';
+          await apiRequest(`/admin/providers/${b.dataset.id}/approval`, {
+            method: 'PATCH',
+            body: JSON.stringify({ approval_status: 'rejected', rejection_reason: reason }),
+          });
+          showToast('Provider rejected', 'warning');
+          refreshAll();
+        })
+      );
+    }
+
+    async function loadCustomers() {
+      const rows = await apiRequest('/admin/customers');
+      const box = document.getElementById('customersTableBox');
+      box.innerHTML = `
+        <table class="table table-hover align-middle small mb-0">
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            ${rows.map((u) => `
+              <tr>
+                <td class="fw-semibold">${escapeHtml(u.full_name)}</td>
+                <td>${escapeHtml(u.email)}</td>
+                <td>${escapeHtml(u.phone)}</td>
+                <td>${formatDate(u.created_at)}</td>
+                <td><span class="badge ${u.is_active ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}">${u.is_active ? 'Active' : 'Suspended'}</span></td>
+                <td class="text-end">
+                  <button class="btn btn-sm ${u.is_active ? 'btn-outline-danger' : 'btn-outline-success'} toggle-user" data-id="${u.id}" data-active="${!u.is_active}">
+                    ${u.is_active ? 'Suspend' : 'Activate'}
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      box.querySelectorAll('.toggle-user').forEach((b) =>
+        b.addEventListener('click', async () => {
+          await apiRequest(`/admin/users/${b.dataset.id}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ is_active: b.dataset.active === 'true' }),
+          });
+          showToast('Customer status updated');
+          loadCustomers();
+        })
+      );
+    }
+
+    async function loadCategories() {
+      const rows = await apiRequest('/admin/categories');
+      const box = document.getElementById('categoriesTableBox');
+      box.innerHTML = `
+        <table class="table table-hover align-middle small mb-0">
+          <thead><tr><th>Order</th><th>Category Name</th><th>Slug</th><th>Services</th><th>Active</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            ${rows.map((c) => `
+              <tr>
+                <td>${c.display_order}</td>
+                <td class="fw-semibold">${escapeHtml(c.name)}</td>
+                <td class="text-muted">${escapeHtml(c.slug)}</td>
+                <td>${c.service_count}</td>
+                <td>${c.is_active ? 'Yes' : 'No'}</td>
+                <td class="text-end">
+                  <button class="btn btn-sm btn-outline-secondary toggle-cat" data-id="${c.id}" data-active="${!c.is_active}">
+                    ${c.is_active ? 'Disable' : 'Enable'}
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      box.querySelectorAll('.toggle-cat').forEach((b) =>
+        b.addEventListener('click', async () => {
+          await apiRequest(`/admin/categories/${b.dataset.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ is_active: b.dataset.active === 'true' }),
+          });
+          showToast('Category updated');
+          loadCategories();
+        })
+      );
+    }
+
+    async function loadServices() {
+      const rows = await apiRequest('/admin/services');
+      const box = document.getElementById('servicesTableBox');
+      box.innerHTML = `
+        <table class="table table-hover align-middle small mb-0">
+          <thead><tr><th>Service</th><th>Category</th><th>Provider</th><th>Price</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            ${rows.map((s) => `
+              <tr>
+                <td class="fw-semibold">${escapeHtml(s.title)}</td>
+                <td>${escapeHtml(s.category_name || '')}</td>
+                <td>${escapeHtml(s.provider?.business_name || '')}</td>
+                <td>${formatINR(s.effective_price)}</td>
+                <td><span class="badge ${s.is_active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}">${s.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td class="text-end">
+                  <button class="btn btn-sm btn-outline-primary toggle-svc" data-id="${s.id}" data-active="${!s.is_active}">
+                    ${s.is_active ? 'Deactivate' : 'Activate'}
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      box.querySelectorAll('.toggle-svc').forEach((b) =>
+        b.addEventListener('click', async () => {
+          await apiRequest(`/admin/services/${b.dataset.id}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ is_active: b.dataset.active === 'true' }),
+          });
+          showToast('Service updated');
+          loadServices();
+        })
+      );
+    }
+
+    async function loadBookings() {
+      const rows = await apiRequest('/admin/bookings');
+      const box = document.getElementById('bookingsTableBox');
+      box.innerHTML = `
+        <table class="table table-hover align-middle small mb-0">
+          <thead><tr><th>Code</th><th>Customer</th><th>Provider</th><th>Date</th><th>Amount</th><th>Booking</th><th>Payment</th></tr></thead>
+          <tbody>
+            ${rows.map((b) => `
+              <tr>
+                <td class="fw-semibold">${escapeHtml(b.booking_code)}</td>
+                <td>${escapeHtml(b.customer_name || '')}</td>
+                <td>${escapeHtml(b.provider_business_name || '')}</td>
+                <td>${formatDate(b.scheduled_date)}</td>
+                <td class="fw-bold">${formatINR(b.total_amount)}</td>
+                <td>${statusBadge(b.status)}</td>
+                <td>${b.payment ? `${escapeHtml(b.payment.payment_method)} ${statusBadge(b.payment.payment_status)}` : '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function loadComplaints() {
+      const rows = await apiRequest('/admin/complaints');
+      const box = document.getElementById('complaintsTableBox');
+      box.innerHTML = rows.length
+        ? `<table class="table table-hover align-middle small mb-0"><thead><tr><th>Ticket</th><th>Customer</th><th>Subject</th><th>Status</th><th class="text-end">Action</th></tr></thead><tbody>${
+            rows.map((c) => `
+              <tr>
+                <td class="fw-semibold">${escapeHtml(c.ticket_number)}</td>
+                <td>${escapeHtml(c.customer_name || '')}</td>
+                <td>${escapeHtml(c.subject)}<div class="text-muted">${escapeHtml(c.description)}</div></td>
+                <td>${statusBadge(c.status)}</td>
+                <td class="text-end"><button class="btn btn-sm btn-primary res-btn" data-id="${c.id}">Resolve</button></td>
+              </tr>
+            `).join('')
+          }</tbody></table>`
+        : '<p class="text-muted small mb-0">No customer complaints filed.</p>';
+
+      box.querySelectorAll('.res-btn').forEach((b) =>
+        b.addEventListener('click', () => {
+          document.getElementById('resCompId').value = b.dataset.id;
+          resolveModal.show();
+        })
+      );
+    }
+
+    async function loadReviews() {
+      const rows = await apiRequest('/admin/reviews');
+      const box = document.getElementById('reviewsTableBox');
+      box.innerHTML = rows.length
+        ? `<table class="table table-hover align-middle small mb-0"><thead><tr><th>Service</th><th>Customer</th><th>Rating</th><th>Comment</th><th>Visible</th><th class="text-end">Action</th></tr></thead><tbody>${
+            rows.map((r) => `
+              <tr>
+                <td class="fw-semibold">${escapeHtml(r.service_title || '')}</td>
+                <td>${escapeHtml(r.customer_name || '')}</td>
+                <td class="text-warning">${'★'.repeat(r.rating)}</td>
+                <td>${escapeHtml(r.comment)}</td>
+                <td>${r.is_visible ? 'Yes' : 'Hidden'}</td>
+                <td class="text-end"><button class="btn btn-sm btn-outline-secondary vis-btn" data-id="${r.id}" data-vis="${!r.is_visible}">${r.is_visible ? 'Hide' : 'Show'}</button></td>
+              </tr>
+            `).join('')
+          }</tbody></table>`
+        : '<p class="text-muted small mb-0">No reviews yet.</p>';
+
+      box.querySelectorAll('.vis-btn').forEach((b) =>
+        b.addEventListener('click', async () => {
+          await apiRequest(`/admin/reviews/${b.dataset.id}/visibility`, {
+            method: 'PATCH',
+            body: JSON.stringify({ is_visible: b.dataset.vis === 'true' }),
+          });
+          showToast('Review visibility updated');
+          loadReviews();
+        })
+      );
+    }
+
+    document.getElementById('catForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest('/admin/categories', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('catName').value.trim(),
+            description: document.getElementById('catDesc').value.trim(),
+            display_order: Number(document.getElementById('catOrder').value || 15),
+          }),
+        });
+        catModal.hide();
+        e.target.reset();
+        showToast('Category created');
+        refreshAll();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
+    document.getElementById('resolveForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest(`/admin/complaints/${document.getElementById('resCompId').value}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            status: document.getElementById('resStatus').value,
+            admin_resolution_notes: document.getElementById('resNotes').value.trim(),
+          }),
+        });
+        resolveModal.hide();
+        e.target.reset();
+        showToast('Complaint updated');
+        refreshAll();
+      } catch (err) {
+        showToast(err.message, 'danger');
+      }
+    });
+
+    async function refreshAll() {
+      await Promise.all([
+        loadStats(),
+        loadProviders(),
+        loadCustomers(),
+        loadCategories(),
+        loadServices(),
+        loadBookings(),
+        loadComplaints(),
+        loadReviews(),
+      ]);
+    }
+
+    document.getElementById('refreshAllBtn').addEventListener('click', refreshAll);
+
+    if (user) {
+      refreshAll();
+    }
+  </script>
+</body>
+</html>
